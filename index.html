@@ -54,6 +54,7 @@
     #dollCardOrange { top: 12px; right: 12px; }
     #dollCardRed { bottom: 12px; left: 12px; }
     .doll-card .doll-wrap { width: 124px; height: 166px; margin: 0 auto; }
+    .doll-card .completed-doll { width: 100%; height: 100%; }
     .doll-caption { font-size: 1.44rem; line-height: 1.1; font-weight: 700; }
     .doll-purple { --doll-color: #8b55c7; }
     .doll-orange { --doll-color: #ed8b25; }
@@ -117,6 +118,44 @@
     #successText p { margin: 0 0 18px; }
     #successText strong { font-weight: 700; }
     #continueButton { display: block; margin: 28px auto 0; min-width: 190px; }
+
+    .completed-doll {
+      display: block; width: 100%; height: 100%; object-fit: contain;
+    }
+    .hero-stage {
+      position: fixed; inset: 0; z-index: 2600; display: none;
+      align-items: center; justify-content: center; flex-direction: column;
+      gap: 18px; padding: 22px; background: #eaf4ec; text-align: center;
+      overflow-y: auto;
+    }
+    .hero-stage h1 {
+      margin: 0; color: var(--green-dark);
+      font-size: clamp(2.5rem, 8vw, 5.5rem); line-height: 1.08;
+    }
+    .hero-stage .hero-doll {
+      width: min(42vh, 390px); height: min(58vh, 540px);
+      min-height: 220px; display: flex; align-items: center; justify-content: center;
+    }
+    .hero-stage .hero-doll svg { width: 100%; height: 100%; }
+    .hero-stage .hero-image {
+      display: block; width: min(72vw, 560px); height: min(68vh, 650px);
+      object-fit: contain;
+    }
+    #finalVictory {
+      position: fixed; inset: 0; z-index: 4000; display: none;
+      align-items: center; justify-content: center; flex-direction: column;
+      gap: 12px; padding: 18px; overflow: auto; background: #315d3d;
+      text-align: center;
+    }
+    #finalVictory img {
+      display: block; max-width: min(96vw, 1250px);
+      max-height: 78vh; object-fit: contain;
+    }
+    #finalVictory h1 {
+      max-width: 1200px; margin: 0; color: #fff;
+      font-size: clamp(2rem, 5.4vw, 4.6rem); line-height: 1.12;
+      text-shadow: 0 2px 5px #17351f;
+    }
 
     @media (max-width: 650px) {
       .map-header {
@@ -285,6 +324,12 @@
     </div>
   </section>
 
+  <section id="heroStage" class="hero-stage" aria-live="polite"></section>
+  <section id="finalVictory" aria-live="polite">
+    <img src="assets/victoria-final.jpeg" alt="Los tres personajes celebran en el patio de una escuela pública">
+    <h1>HAS CONSEGUIDO UNA ESCUELA PÚBLICA DE CALIDAD: ¡ENHORABUENA!</h1>
+  </section>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script>
     const RADIO_METROS = 15;
@@ -392,6 +437,11 @@
     const nombresZonas = { purple:"Morado", orange:"Naranja", red:"Rojo", test:"Prueba" };
     const prendas = ["camiseta verde","pantalón vaquero","calcetines","gorro verde","zapatos","sudadera verde","guantes","bufanda verde"];
     const MAX_PRENDAS = prendas.length;
+    const imagenesMunecos = {
+      orange: {src:"assets/muneca-naranja.png", alt:"Muñeca naranja con ropa verde de la escuela pública"},
+      purple: {src:"assets/muneca-morada.png", alt:"Muñeca morada con ropa verde de la escuela pública"},
+      red: {src:"assets/muneco-rojo.png", alt:"Muñeco rojo con ropa verde de la escuela pública"}
+    };
 
     function cargarEstado() {
       try {
@@ -436,8 +486,16 @@
       ];
       zonas.forEach(z => {
         const progreso = progresoZona(z.id);
-        crearMuneco(document.getElementById("mapDoll"+z.key), progreso.nivel);
-        crearMuneco(document.getElementById("welcome"+z.key), progreso.nivel);
+        const imagen = imagenesMunecos[z.id];
+        const renderizar = (elemento) => {
+          if (progreso.nivel >= MAX_PRENDAS) {
+            elemento.innerHTML = `<img class="completed-doll" src="${imagen.src}" alt="${imagen.alt}">`;
+          } else {
+            crearMuneco(elemento, progreso.nivel);
+          }
+        };
+        renderizar(document.getElementById("mapDoll"+z.key));
+        renderizar(document.getElementById("welcome"+z.key));
         document.getElementById("caption"+z.key).textContent =
           `${z.label} · ${progreso.nivel}/8 prendas`;
       });
@@ -561,6 +619,39 @@
       document.getElementById("questionOverlay").style.display="flex";
       if(!esLaberinto) setTimeout(()=>document.getElementById("answerInput").focus(),100);
     }
+    function zonaEstaCompleta(zona) {
+      const progreso = progresoZona(zona);
+      return progreso.nivel >= MAX_PRENDAS;
+    }
+    function todasLasZonasCompletas() {
+      return ["purple","orange","red"].every(zonaEstaCompleta);
+    }
+    function crearMunecoCompletoHTML(zona) {
+      const colores = {purple:"#8b55c7", orange:"#ed8b25", red:"#d94343"};
+      return `<div class="hero-doll" style="--doll-color:${colores[zona]}">
+        ${document.getElementById("dollTemplate").innerHTML.replace(
+          '<svg class="doll-svg"', '<svg class="doll-svg level-8"'
+        )}
+      </div>`;
+    }
+    function mostrarTransformacion(zona) {
+      const etapa = document.getElementById("heroStage");
+      const imagen = imagenesMunecos[zona];
+      etapa.innerHTML = `<h1>¡ENHORABUENA!</h1>${crearMunecoCompletoHTML(zona)}`;
+      etapa.style.display = "flex";
+      // Breve presentación del muñeco original antes de revelar su imagen personalizada.
+      window.setTimeout(() => {
+        if (etapa.style.display === "none") return;
+        etapa.innerHTML = `<h1>¡ENHORABUENA!</h1>
+          <img class="hero-image" src="${imagen.src}" alt="${imagen.alt}">
+          <button class="primary-button" id="heroContinue">Continuar</button>`;
+        document.getElementById("heroContinue").addEventListener("click", () => {
+          etapa.style.display = "none";
+          const progreso = progresoZona(zona);
+          mostrarMensaje(zona, progreso.hechas, progreso.total);
+        }, {once:true});
+      }, 650);
+    }
     function completarLugar(lugar) {
       completados.add(lugar.id);
       guardarEstado();
@@ -569,12 +660,18 @@
       document.getElementById("questionOverlay").style.display="none";
       if (lugar.zona === "test") {
         mostrarMensajePrueba();
+        return;
+      }
+      const progreso = progresoZona(lugar.zona);
+      const acabaDeCompletarZona = progreso.nivel >= MAX_PRENDAS;
+      const yaCompletadas = ["purple","orange","red"].filter(zonaEstaCompleta).length;
+      if (acabaDeCompletarZona) {
+        mostrarTransformacion(lugar.zona);
       } else {
-        const progreso = progresoZona(lugar.zona);
         mostrarMensaje(lugar.zona, progreso.hechas, progreso.total);
       }
     }
-    document.getElementById("answerForm").addEventListener("submit",event=>{
+        document.getElementById("answerForm").addEventListener("submit",event=>{
       event.preventDefault();
       if(!lugarActivo || comprobando || lugarActivo.especial==="laberinto") return;
       const boton=document.getElementById("answerButton");
@@ -632,31 +729,41 @@
       });
     });
 
+    let mensajeZonaPendiente = null;
     function mostrarPantalla(tituloTexto, contenido) {
       document.getElementById("successTitle").textContent=tituloTexto;
       document.getElementById("successText").innerHTML=contenido;
       document.getElementById("successOverlay").style.display="flex";
       document.getElementById("successOverlay").scrollTop=0;
       document.getElementById("successContent").scrollTop=0;
+      document.getElementById("continueButton").style.display="block";
     }
     function mostrarMensaje(zona, aciertosZona, totalZona) {
-      // Las zonas de ocho puntos muestran los mensajes 1-8.
-      // Las zonas de siete puntos muestran 1-6 y después directamente el mensaje final (8).
-      const numeroMensaje = (totalZona === 7 && aciertosZona === 7) ? 8 : aciertosZona;
+      // Al completar una zona se muestra el mensaje reivindicativo final (n.º 8).
+      const numeroMensaje = (zonaEstaCompleta(zona) || (totalZona === 7 && aciertosZona === 7))
+        ? 8 : aciertosZona;
+      mensajeZonaPendiente = zonaEstaCompleta(zona) ? zona : null;
       const esFinal = numeroMensaje === 8;
       mostrarPantalla(esFinal ? "ENHORABUENA" : "Correcto", mensajes[numeroMensaje-1]);
     }
     function mostrarMensajePrueba() {
+      mensajeZonaPendiente = null;
       mostrarPantalla("Punto de prueba completado",
         "<p><strong>¡La respuesta es correcta!</strong></p><p>Esta ubicación pertenece a la zona de prueba y no modifica el progreso de los tres muñecos ni la secuencia de mensajes reivindicativos.</p>");
     }
     document.getElementById("continueButton").addEventListener("click",()=>{
       document.getElementById("successOverlay").style.display="none";
+      const zonaCompletada = mensajeZonaPendiente;
+      mensajeZonaPendiente = null;
+      if (zonaCompletada && todasLasZonasCompletas()) {
+        document.getElementById("finalVictory").style.display="flex";
+        return;
+      }
       lugarActivo=null;
       actualizarEstadoGPS("Selecciona otro punto del mapa para continuar.");
       if(mapa) setTimeout(()=>mapa.invalidateSize(),100);
     });
-    document.getElementById("startButton").addEventListener("click",()=>{
+        document.getElementById("startButton").addEventListener("click",()=>{
       document.getElementById("welcome").style.display="none";
       document.getElementById("game").style.display="block";
       iniciarMapa();
@@ -664,6 +771,11 @@
     });
 
     actualizarMunecos();
+    if (todasLasZonasCompletas()) {
+      document.getElementById("welcome").style.display="none";
+      document.getElementById("game").style.display="none";
+      document.getElementById("finalVictory").style.display="flex";
+    }
   </script>
 </body>
 </html>
